@@ -5,7 +5,8 @@
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras%20DNN-FF6F00?logo=tensorflow&logoColor=white)
 ![Colab](https://img.shields.io/badge/Run%20in-Google%20Colab-F9AB00?logo=googlecolab&logoColor=white)
 ![Metric](https://img.shields.io/badge/Metric-ROC--AUC-blueviolet)
-![CV AUC](https://img.shields.io/badge/5--fold%20CV%20AUC-0.797-success)
+![CV AUC](https://img.shields.io/badge/5--fold%20CV%20AUC-0.799-success)
+![Kaggle](https://img.shields.io/badge/Kaggle%20public-0.831%20%F0%9F%A5%87-orange)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 > **In one sentence:** we taught a computer to guess *how likely* a person is to click an online ad, using clues about the person, the ad, the website and the device.
@@ -23,8 +24,8 @@ This is our team's final project for **QM 571 Data Mining** at **Purdue Universi
 | 🎯 **Task** | Predict the probability that an ad impression gets clicked |
 | 📦 **Data** | 60,000 training rows (809 clicks = 1.35%) · 20,000 test rows · 34 clues |
 | 📏 **Metric** | ROC-AUC (how well we rank clicks above non-clicks) |
-| 🏆 **Final model** | Average of 3 Gradient Boosting models + Logistic Regression + Random Forest |
-| 📈 **Final score** | **0.797 AUC** (5-fold cross-validation) |
+| 🏆 **Final model** | Average of Gradient Boosting + HistGradientBoosting + Logistic Regression + Random Forest |
+| 📈 **Final score** | **0.799 AUC** (5-fold CV) · **0.831 on the Kaggle public leaderboard (#1)** |
 | 🔑 **Biggest win** | `max_features='sqrt'` in Gradient Boosting (+0.008) |
 | 🧠 **Biggest lesson** | One 70/30 split can lie by ±0.01. Cross-validation tells the truth. |
 
@@ -48,6 +49,7 @@ This is our team's final project for **QM 571 Data Mining** at **Purdue Universi
    - [Part VI: Improve (tune + average)](#part-vi-improve-tune--average--retrain)
    - [Part VII: Optimize Gradient Boosting](#part-vii-optimize-gradient-boosting)
    - [Part VIII: Final model with 5-fold cross-validation](#part-viii-final-model-with-5-fold-cross-validation-)
+   - [Part IX: Final optimization with repeated cross-validation](#part-ix-final-optimization-with-repeated-cross-validation-)
 7. [Results](#-7-results)
 8. [What we learned](#-8-what-we-learned)
 9. [How to run it yourself](#%EF%B8%8F-9-how-to-run-it-yourself)
@@ -247,10 +249,11 @@ flowchart TD
     F --> G["📥 Part V: First submissions"]
     F --> H["🚀 Part VI: Tune + average<br/>+ retrain on 100%"]
     H --> I["⚙️ Part VII: Grid search<br/>for Gradient Boosting"]
-    I --> J["🏁 Part VIII: Final model<br/>chosen with 5-fold CV"]
-    J --> K["📄 submission_final_ensemble.csv<br/>→ Kaggle"]
+    I --> J["🏁 Part VIII: Ensemble<br/>chosen with 5-fold CV"]
+    J --> J2["🔁 Part IX: + HistGradientBoosting<br/>checked with repeated CV"]
+    J2 --> K["📄 submission_final_v2.csv<br/>→ Kaggle"]
 
-    style J fill:#eb6834,color:#fff
+    style J2 fill:#eb6834,color:#fff
     style K fill:#eb6834,color:#fff
 ```
 
@@ -677,6 +680,50 @@ flowchart LR
 
 ---
 
+### Part IX: Final optimization with repeated cross-validation 🔁
+
+The remaining ideas changed the AUC by only a few **thousandths**, which is smaller than the luck of a single 5-fold split. So we used **repeated cross-validation**: the whole 5-fold CV is run **3 times** with different shuffles, and an idea only counts if it wins **every time**.
+
+```mermaid
+flowchart LR
+    A["Shuffle A<br/>5-fold CV"] --> M["➗ average the 3 scores"]
+    B["Shuffle B<br/>5-fold CV"] --> M
+    C["Shuffle C<br/>5-fold CV"] --> M
+    M --> D{"wins in all<br/>3 shuffles?"}
+    D -- yes --> K["✅ keep"]
+    D -- no --> X["❌ probably luck"]
+```
+
+| Idea | Mean AUC (3 × 5-fold) | Verdict |
+|---|:--:|:--:|
+| Part VIII ensemble: GB + LR + RF | 0.7946 | baseline |
+| Add the tuned DNN to the ensemble | 0.7932 | ❌ worse |
+| 5 GB seeds instead of 3 | 0.7946 | ❌ no change |
+| Tuned weights (e.g. 60% boosting / 10% LR / 20% RF / 10% DNN) | 0.7965 | ❌ same as equal weights, and riskier |
+| **Add HistGradientBoosting: GB + HGB + LR + RF** | **0.7962** | ✅ **+0.0016 in all 3 shuffles** |
+
+#### What is HistGradientBoosting (HGB)? 🪣
+
+It's scikit-learn's **faster Gradient Boosting**. Before training, it sorts each number into at most 255 "buckets", like rounding every age into an age band, so each split is much quicker to find (about 4× faster for us). It can also **handle blank cells by itself**: at every question it learns whether blank rows should go left or right, so we **don't fill blanks with the median**.
+
+Because it treats blanks differently from our other Gradient Boosting, it makes slightly **different mistakes**, which is exactly what helps an average.
+
+```mermaid
+flowchart LR
+    X1["🧹 Data, blanks filled"] --> G["🌱 GB (3 seeds)"]
+    X2["🧹 Data, blanks kept as NaN"] --> H["🪣 HGB (3 seeds)"]
+    X1 --> LR["📈 Logistic Regression"]
+    X1 --> RF["🌳 Random Forest"]
+    G & H & LR & RF --> F["➗ Final = average of 4"]
+    F --> S["📄 submission_final_v2.csv"]
+    style F fill:#eb6834,color:#fff
+    style S fill:#eb6834,color:#fff
+```
+
+**Result on our main 5-fold split: 0.7986 AUC**, our best model.
+
+---
+
 ## 📈 7. Results
 
 ### Final models, compared fairly (5-fold CV)
@@ -685,7 +732,9 @@ flowchart LR
 
 | Model | 5-fold CV AUC |
 |---|:--:|
-| 🏆 **Final ensemble (3×GB + LR + RF)** | **0.797** |
+| 🏆 **Final v2 (GB + HGB + LR + RF)** | **0.799** |
+| Part VIII ensemble (GB + LR + RF) | 0.797 |
+| HistGradientBoosting (3 seeds) | 0.797 |
 | Gradient Boosting (3 seeds, `sqrt` features) | 0.795 |
 | Random Forest (`min_samples_leaf=50`) | 0.787 |
 | Logistic Regression (`C=0.01`) | 0.785 |
@@ -696,10 +745,11 @@ flowchart LR
 
 | Submission | Public score | Private score |
 |---|:--:|:--:|
-| `submission_final_ensemble.csv` | *fill in* | *revealed after close* |
-| *second pick* | *fill in* | *revealed after close* |
+| `submission_final_v2.csv` (Part IX) | *fill in* | *revealed after close* |
+| `submission_final_ensemble.csv` (Part VIII) | **0.83087** (#1 when submitted) | *revealed after close* |
+| First Gradient Boosting submission | 0.82165 | *revealed after close* |
 
-> 📝 Expect the public score to land around **0.78–0.81**. The public part of the test set has only about 100–150 clicks, so it's noisy too.
+> 📝 The public scores (0.82–0.83) are higher than our CV (0.79–0.80) for **every** team. The public slice is small (roughly 100–150 clicks) and seems to be an "easy" slice. What matters: our CV predicted **+0.009** from the Part VIII changes, and the leaderboard went up by **+0.009** (0.82165 → 0.83087). The private leaderboard decides the final ranking.
 
 ---
 
@@ -712,7 +762,8 @@ flowchart LR
 5. **More training ≠ better.** The DNN was best after about 4 epochs. After that it memorized, and validation loss got 4× worse.
 6. **Tree ensembles win on table data.** Gradient Boosting > Random Forest > Logistic Regression > DNN > single tree.
 7. **Simple models are strong baselines.** Logistic Regression reached 0.785, only 0.01 behind the best.
-8. **There's a ceiling.** Many extra features and settings all landed around 0.79–0.80. Some clicks are simply random, and no model can predict luck.
+8. **Repeat your checks when differences are tiny.** Repeated CV (3 × 5-fold) showed which small gains were real (HistGradientBoosting: +0.0016 in every repeat) and which were luck (the DNN in the ensemble, weighted averages, more seeds).
+9. **There's a ceiling.** Many extra features and settings all landed around 0.79–0.80. Some clicks are simply random, and no model can predict luck.
 
 ---
 
@@ -732,10 +783,11 @@ flowchart LR
 | Parts I–V | 5–10 min |
 | Part VI | 10–20 min |
 | Part VII (optional, slow) | 30–60 min |
-| **Part VIII (final model)** | **~15 min** |
+| Part VIII (ensemble) | ~15 min |
+| **Part IX (final model)** | **~5 min** |
 
 6. The submission CSVs **download automatically**. Allow multiple downloads if your browser asks.
-7. **Kaggle → Submit Prediction** → upload `submission_final_ensemble.csv` → add a description → **Submit**.
+7. **Kaggle → Submit Prediction** → upload `submission_final_v2.csv` → add a description → **Submit**.
 
 **Libraries** (all pre-installed in Colab): `pandas`, `numpy`, `matplotlib`, `scikit-learn`, `tensorflow`.
 
@@ -783,6 +835,8 @@ flowchart LR
 | **Training set** | Rows the model learns from |
 | **Validation set** | Hidden rows used as a practice exam |
 | **Test set** | Rows with no answers, which we predict for Kaggle |
+| **Repeated cross-validation** | Doing 5-fold CV several times with different shuffles and averaging, to separate real gains from luck |
+| **HistGradientBoosting** | A faster Gradient Boosting that bins numbers into up to 255 groups and handles blank cells by itself |
 | **Cross-validation (5-fold)** | Split the data into 5 parts, test on each part once, and combine: a fairer score |
 | **Overfitting** | Memorizing the training data instead of learning general patterns |
 | **Underfitting** | Too simple to learn the pattern |
