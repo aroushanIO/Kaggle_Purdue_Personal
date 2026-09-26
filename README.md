@@ -859,16 +859,6 @@ flowchart LR
 
 ---
 
-## ⚖️ 12. Rules, data and license
-
-- **Data:** the competition data is **not included**. It's covered by the competition rules. Download it from the Kaggle competition page.
-- **Charts:** the images show only summary statistics (click rates, AUCs), not raw data rows.
-- **Code sharing:** this repo stays **private to our team** until the competition ends, as the competition rules require.
-- **Academic integrity:** all modeling uses only the provided training data, with no external data and no attempts to recover test labels.
-- **License:** our code is released under the **MIT License**. It covers our code only, not the competition data or course materials.
-
----
-
 <p align="center">
 Made with ☕ and 📊 by <b>[Team name]</b>: [Member 1] · [Member 2] · [Member 3]<br/>
 Purdue University · MSBAIM · QM 571 Data Mining · Fall 2026
