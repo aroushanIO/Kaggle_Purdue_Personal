@@ -858,8 +858,3 @@ flowchart LR
 | **Public / Private leaderboard** | Kaggle scores on two hidden halves of the test set. **Private** decides the final ranking |
 
 ---
-
-<p align="center">
-Made with ☕ and 📊 by <b>[Team name]</b>: [Member 1] · [Member 2] · [Member 3]<br/>
-Purdue University · MSBAIM · QM 571 Data Mining · Fall 2026
-</p>
